@@ -96,8 +96,10 @@ export const BookParcelPage = () => {
       </div>
 
       <p style={{ fontSize: "1.2rem", margin: "1.5rem 0", fontWeight: "bold" }}>
-        Estimated charge: ₹{estimatedCharge}
-        <span style={{ color: "#666", fontSize: "0.8rem", marginLeft: "1rem" }>(calculated on server too)</span>
+        Estimated charge: ₹{estimatedCharge}{" "}
+        <span style={{ color: "#666", fontSize: "0.8rem", marginLeft: "1rem" }}>
+          (calculated on server too)
+        </span>
       </p>
 
       <button
