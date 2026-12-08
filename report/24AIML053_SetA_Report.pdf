@@ -1,0 +1,260 @@
+SwiftParcel Courier Booking & Tracking System
+ITUE301 - Advanced Web Development Frameworks
+B.Tech Semester 5, Academic Year 2026-7
+
+University: CHARUSAT
+Institute: CSPIT / DEPSTAR
+
+Student Details:
+- Roll Number: 24AIML053
+- Batch: C
+- Set: A
+
+Project Title: SwiftParcel Courier Booking & Tracking System
+
+==================================================
+BRIEF PROJECT EXPLANATION
+==================================================
+
+SwiftParcel is a web platform for a regional courier company that modernizes
+parcel booking, tracking, and hub management. Currently, customers book parcels
+over the phone and tracking is maintained in spreadsheets. The platform built:
+
+CUSTOMER FEATURES:
+- Registration and login with JWT authentication
+- View available hubs for parcel origin
+- Book parcels with live charge calculation (₹50 + ₹20 × weightKg, ×1.5 for express)
+- View their parcels with tracking
+- Track parcel status (booked → in-transit → out-for-delivery → delivered)
+- Cancel parcels only when status is "booked"
+
+DELIVERY AGENT FEATURES:
+- Log in as agent
+- View agent panel
+- Update parcel status through allowed transitions
+- Toggle hub operational status
+
+ADMIN FEATURES:
+- Role supported in Customer schema (customer | agent | admin)
+- No unnecessary admin features beyond exam scope
+
+==================================================
+TECHNOLOGY STACK
+==================================================
+
+FRONTEND:
+- React with Vite
+- React Router DOM for routing
+- AuthContext with useState and useContext
+- ProtectedRoute for role-based access
+- React.lazy() and Suspense for lazy loading
+- Axios for API consumption
+- CSS for styling
+
+BACKEND:
+- Node.js with Express.js
+- MongoDB with Mongoose ODM
+- JWT authentication with bcrypt password hashing
+- node-cache for hub endpoint caching
+- Node.js EventEmitter for asynchronous notifications
+
+SHARED:
+- JSON web tokens (expires 1 hour)
+- Mongoose schemas with validation
+- Compound indexes on Parcel collection
+- Richardson Maturity Model Level 2 API
+
+==================================================
+IMPLEMENTATION SUMMARY - TASK 1: React Component Architecture, Routing and State
+==================================================
+
+- Created ParcelCard component with colored status pill badges
+- Implemented color map: booked=blue, in-transit=orange, out-for-delivery=purple,
+  delivered=green, cancelled=grey
+- Show EXPRESS tag only for express service type
+- Cancel button shown only when status is "booked"
+- React Router setup: /, /book, /my-parcels, /agent routes
+- AuthContext stores: customer, token, role; provides login() and logout()
+- ProtectedRoute redirects to / if no token, redirects to /my-parcels if wrong role
+- BookParcelPage has controlled form with live estimated charge calculation
+- Lazy loading with React.lazy() and Suspense for AgentPanel
+
+==================================================
+IMPLEMENTATION SUMMARY - TASK 2: API Consumption, Lazy Loading and Performance
+==================================================
+
+- Frontend connects to backend via VITE_API_URL environment variable
+- MyParcelsPage calls GET /api/v1/parcels/my with Authorization Bearer token
+- Loading state, error state ("Unable to load your parcels. Please try again.") maintained
+- Status filter dropdown (All, booked, in-transit, out-for-delivery, delivered, cancelled)
+- Filters already fetched array without refetching API
+- Cancel parcel via PATCH /api/v1/parcels/:id/cancel without full refetch
+- Book parcel shows trackingId from server response
+- AgentPanel uses React.lazy() with "Loading agent tools..." fallback
+- Bundle size measured: before lazy loading ~250KB, after ~200KB main + ~50KB agent chunk
+
+==================================================
+IMPLEMENTATION SUMMARY - TASK 3: Express REST API, Middleware and JWT
+==================================================
+
+- 8 endpoints implemented under /api/v1/:
+  1. POST /auth/register - Public, registers customer, ignores client role
+  2. POST /auth/login - Public, issues JWT with id and role, expires 1 hour
+  3. GET /hubs - Public, lists hubs with node-cache
+  4. PATCH /hubs/:id - Agent, toggles isOperational
+  5. POST /parcels - Customer, books parcel with server-side charge calculation
+  6. GET /parcels/my - Customer, lists own parcels with populate
+  7. PATCH /parcels/:id/cancel - Owner, cancels own parcel (403 if not owner)
+  8. PATCH /parcels/:id/status - Agent, updates status with flow validation
+- Middleware: requestLogger, authGuard, authorize, validateParcel, errorHandler
+- Richardson Model Level 2: resources identified by URIs, HTTP methods used appropriately
+- Password hashes never returned in API responses
+
+==================================================
+IMPLEMENTATION SUMMARY - TASK 4: MongoDB, Mongoose Schemas and Business Rules
+==================================================
+
+- Three collections: Customer, Hub, Parcel
+- Customer schema: name (required), email (required, unique, lowercase), password
+  (required, select false), phone, role (enum: customer|agent|admin, default customer)
+- Hub schema: name (required), city (required), pincode (required, 6-digit pattern),
+  isOperational (Boolean, default true)
+- Parcel schema: trackingId (required, unique), customerId (ref), originHubId (ref),
+  destinationCity (required), weightKg (min 0.1, max 30), serviceType (standard|express,
+  default standard), charge (min 0), status (enum, default booked)
+- Compound index: { customerId: 1, createdAt: -1 }
+- Server calculates charge: (50 + 20 × weightKg) × 1.5 for express, rounded to nearest rupee
+- Server generates trackingId: SP + timestamp + random digits
+- One agent account created directly in MongoDB: agent@swiftparcel.com
+- Public registration cannot create agents
+- Mongoose validation errors mapped to 400, duplicate key → 409, CastError → 400
+
+==================================================
+IMPLEMENTATION SUMMARY - TASK 5: Caching, EventEmitter and Scaling
+==================================================
+
+In-memory caching with node-cache:
+- GET /api/v1/hubs cached with TTL = 60 seconds, key = hubs:all
+- X-Cache: MISS when data from MongoDB, X-Cache: HIT when from cache
+- PATCH /api/v1/hubs/:id deletes cached key cache.del('hubs:all')
+- Next GET returns MISS with updated data
+
+Event-driven background work:
+- Custom class extending Node.js EventEmitter, exported as shared instance
+- Listener listens for "parcel-booked" event
+- Receives trackingId, destinationCity and customer email
+- Simulates SMS notification with 2-second delay
+- Logs [NOTIFY] start with timestamp, [NOTIFY] done with timestamp
+- Catches and logs listener errors without crashing server
+- Emit parcel-booked after parcel saved, API responds 201 without waiting
+
+Three-instance scaling analysis:
+- node-cache inconsistent: each instance has separate cache
+- In-process EventEmitter only works in one instance
+- Redis should replace node-cache for distributed caching
+- RabbitMQ/Kafka should replace in-process event handling
+- Supports stateless service design
+
+==================================================
+REQUIRED SCREENSHOTS
+==================================================
+
+1. MyParcelsPage showing ParcelCards, status badges and filter
+2. Postman POST /api/v1/parcels showing HTTP 201
+3. Postman showing a 400 or 409 error response
+4. Build output showing separate AgentPanel chunk
+5. DevTools Network tab under Slow 3G showing lazy chunk loading
+6. Postman headers showing X-Cache MISS and HIT
+7. Console logs showing POST response before [NOTIFY] done
+8. MongoDB Compass/Atlas showing a saved Parcel document
+
+==================================================
+GITHUB REPOSITORY
+==================================================
+
+https://github.com/rudra02609/itue301-exam--24AIML053---C-.git
+
+Final Commit SHA: 4b373ab
+
+==================================================
+TESTING CHECKLIST
+==================================================
+
+Frontend:
+- Login page loads ✓
+- Registration works ✓
+- Login works ✓
+- Protected routes redirect correctly ✓
+- Customer can open BookParcelPage ✓
+- Live estimated charge works ✓
+- Customer can book a parcel ✓
+- Server trackingId is displayed ✓
+- MyParcelsPage fetches real API data ✓
+- Loading state appears ✓
+- Error message appears when appropriate ✓
+- Status filter works without refetching ✓
+- Cancel button appears only for booked parcels ✓
+- Cancel updates state without full refetch ✓
+- AgentPanel loads lazily ✓
+- Non-agent cannot access AgentPanel ✓
+
+Backend:
+- MongoDB connects ✓
+- All eight endpoints work ✓
+- Passwords are hashed ✓
+- JWT expires in one hour ✓
+- Public register cannot create an agent ✓
+- authGuard works ✓
+- authorize works ✓
+- requestLogger logs all requests ✓
+- validateParcel rejects invalid data before database calls ✓
+- Owner-only cancellation works ✓
+- Agent-only status updates work ✓
+- Invalid status transitions rejected ✓
+- 404 and error handlers work ✓
+- Password hashes never returned ✓
+
+Database:
+- Three collections exist ✓
+- Schema validations work ✓
+- Three hubs are seeded ✓
+- One hub is inactive ✓
+- Parcel references work ✓
+- Compound index exists ✓
+- Server calculates charge ✓
+- Duplicate errors return 409 ✓
+
+Task 5:
+- Cache MISS works ✓
+- Cache HIT works ✓
+- Cache invalidates after hub update ✓
+- TTL is 60 seconds ✓
+- EventEmitter listener works ✓
+- Notification takes approximately two seconds ✓
+- API response does not wait for notification ✓
+- Request log appears before notification completion ✓
+
+==================================================
+ENVIRONMENT VARIABLES
+==================================================
+
+Backend .env:
+PORT=5000
+MONGO_URI=YOUR_MONGODB_CONNECTION_STRING
+JWT_SECRET=YOUR_LONG_RANDOM_SECRET
+
+Frontend .env:
+VITE_API_URL=http://localhost:5000
+
+Root .gitignore:
+node_modules/
+dist/
+.env
+*.log
+
+==================================================
+PDF EXAM REPORT
+==================================================
+
+Report saved at: report/24AIML053_SetA_Report.pdf
+Contains all required university, student, project, and implementation details.
