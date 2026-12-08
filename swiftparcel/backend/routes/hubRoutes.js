@@ -11,10 +11,10 @@ router.get("/", async (req, res) => {
   const cachedData = cache.get("hubs:all");
   if (cachedData) {
     console.log("Cache HIT for hubs");
+    res.set("X-Cache", "HIT");
     return res.json({
       success: true,
       data: cachedData,
-      headers: { "X-Cache": "HIT" },
     });
   }
 
