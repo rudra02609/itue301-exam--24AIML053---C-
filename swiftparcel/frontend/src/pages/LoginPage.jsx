@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { login } from "../services/api.js";
+import { Auth } from "../services/api.js";
 
 export const LoginPage = () => {
   const [email, setEmail] = useState("");
@@ -11,7 +11,7 @@ export const LoginPage = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
-      const response = await login({ email, password });
+      const response = await Auth.login({ email, password });
       const { token, customer } = response.data;
       localStorage.setItem("token", token);
       // Auth context will be updated somehow
